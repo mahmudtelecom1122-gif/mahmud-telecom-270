@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>মাহমুদ টেলিকম</title>
+<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>মাহমুদ টেলিকম</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#082c6c"><link rel="apple-touch-icon" href="logo.png">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans Bengali",sans-serif;background:#0b3d91;color:#fff;padding-bottom:70px}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#082c6c}header img{height:42px}header h1{font-size:18px;margin:0;flex:1}#st{font-size:12px;opacity:.85}
@@ -64,16 +64,17 @@ function home(){const T=vis(db.tx).filter(t=>t.date.startsWith(S.m)),X=vis(db.ex
  ${K('খরচ',N(exp))}${K('নতুন মালামাল ক্রয়',N(stk))}${K(net>=0?'নিট লাভ':'নিট লোকসান',N(Math.abs(net)),net>=0?'ok':'dr')}${K('মোট বাকি (সব সময়)',N(sm(vis(db.tx),t=>Math.max(0,due(t)))),'dr')}</div>
  <p style="opacity:.8;font-size:13px">নিট = পণ্যের লাভ + কমিশন − খরচ (মালামাল ক্রয় আলাদা দেখানো, ক্রয়মূল্য আইটেমেই ধরা আছে)</p>`;
  $('#mm').onchange=e=>{S.m=e.target.value||S.m;render()}}
+const ledList=k=>{const q=S.q.trim();return vis(db.tx).filter(t=>t.kind==k&&(q?(t.cust+t.ph+t.items.map(i=>i.n).join(' ')).includes(q):t.date==S.date)).sort((a,b)=>b.id-a.id)};
 function led(k){const bk=k=='bkash',q=S.q.trim();
- const L=vis(db.tx).filter(t=>t.kind==k&&(q?(t.cust+t.ph+t.items.map(i=>i.n).join(' ')).includes(q):t.date==S.date)).sort((a,b)=>b.id-a.id);
+ const L=ledList(k);
  const o=re=>sm(L,t=>re.test(t.items[0]?t.items[0].n:'')?tot(t):0);
  $('#v').innerHTML=`<div class="top"><input type="date" id="dd" value="${S.date}"><input id="qq" placeholder="নাম/ফোন খুঁজুন" value="${E(S.q)}"></div>
- <button class="p" onclick="W.ed('','${k}')">+ নতুন ${bk?'লেনদেন':'বিক্রি'}</button>
+ <button class="p" onclick="W.ed('','${k}')">+ নতুন ${bk?'লেনদেন':'বিক্রি'}</button><button onclick="W.rep('${k}','day')">⬇ রিপোর্ট PNG</button><button onclick="W.rep('${k}','due')">⬇ বাকি রিপোর্ট PNG</button>
  <div class="g" style="margin-top:8px">${bk?K('ক্যাশ আউট',N(o(/আউট/)))+K('ক্যাশ ইন',N(o(/ইন/)))+K('কমিশন',N(sm(L,prof)))+K('বাকি',N(sm(L,t=>Math.max(0,due(t)))),'dr'):K('বিক্রি',N(sm(L,tot)))+K('জমা',N(sm(L,paid)))+K('বাকি',N(sm(L,t=>Math.max(0,due(t)))),'dr')+K('লাভ',N(sm(L,prof)))}</div>
  ${L.map(t=>{const d=due(t);return`<div class="c"><div class="h"><b>${E(t.cust)||'—'} ${E(t.ph)}</b><span>${t.date}</span></div>
  <div>${t.items.map(i=>bk?E(t.pv)+' · '+E(i.n)+' '+N(i.p):E(i.n)+' ×'+i.q+' = '+N(i.q*i.p)).join('<br>')}</div>
  <div>মোট ${N(tot(t))} | জমা ${N(paid(t))} ${d>0?`<b class="dr">বাকি ${N(d)}</b>`:'<span class="ok">✔</span>'}${bk?' | কমিশন '+N(prof(t)):''}</div>
- <button onclick="W.ed('${t.id}','${k}')">✏️ এডিট</button><button class="r" onclick="W.del('tx','${t.id}')">🗑 মুছুন</button></div>`}).join('')||'<p>কোনো এন্ট্রি নেই</p>'}`;
+ <button onclick="W.ed('${t.id}','${k}')">✏️ এডিট</button><button class="r" onclick="W.del('tx','${t.id}')">🗑 মুছুন</button><button onclick="W.rc('${t.id}')">🧾 রসিদ PNG</button><button onclick="W.rc('${t.id}',1)">↗ শেয়ার</button></div>`}).join('')||'<p>কোনো এন্ট্রি নেই</p>'}`;
  $('#dd').onchange=e=>{S.date=e.target.value||today();S.q='';render()};$('#qq').onchange=e=>{S.q=e.target.value;render()}}
 W.del=(k,id)=>{if(!confirm('মুছে ফেলবেন?'))return;const r=db[k].find(x=>x.id==id);r.del=1;r.u=Date.now();save()};
 W.ed=(id,k)=>{const o=id&&db.tx.find(x=>x.id==id);
@@ -108,19 +109,28 @@ W.ee=id=>{const o=id&&db.ex.find(x=>x.id==id),e=o?{...o}:{id:''+Date.now(),date:
  <label>ধরন</label><input id="xc" list="ct" value="${E(e.cat)}"><label>বিবরণ</label><input id="xn" value="${E(e.note)}"><label>টাকা</label><input id="xa" type="number" value="${e.a}"><button class="p" id="sv">সংরক্ষণ</button><button class="r" id="cx">বাতিল</button>`);
  $('#cx').onclick=X;$('#sv').onclick=()=>{e.date=$('#xd').value;e.s=$('#xs').value;e.cat=$('#xc').value.trim()||'অন্যান্য';e.note=$('#xn').value;e.a=+$('#xa').value||0;if(e.a<=0)return alert('টাকা দিন');S.sc=e.s;upsert('ex',e);X();save()}};
 function duev(){const g={};vis(db.tx).forEach(t=>{const d=due(t);if(d>0){const n=t.cust||'—',c=g[n]=g[n]||{d:0,ph:t.ph};c.d+=d;c.ph=c.ph||t.ph}});S.cs=Object.keys(g);
- $('#v').innerHTML=`<h3>বাকির তালিকা</h3><div class="g">${K('মোট বাকি',N(sm(S.cs,n=>g[n].d)),'dr')}</div>`+(S.cs.map((n,i)=>`<div class="c"><div class="h"><b>${E(n)} ${E(g[n].ph)}</b><b class="dr">${N(g[n].d)}</b></div><button class="p" onclick="W.col(${i})">টাকা আদায়</button><button onclick="W.png(${i})">PNG রিপোর্ট/শেয়ার</button></div>`).join('')||'<p>কারো বাকি নেই 🎉</p>')}
+ $('#v').innerHTML=`<h3>বাকির তালিকা</h3><div class="g">${K('মোট বাকি',N(sm(S.cs,n=>g[n].d)),'dr')}</div><button onclick="W.rep('bkash','due')">⬇ বিকাশ বাকি রিপোর্ট PNG</button><button onclick="W.rep('shop','due')">⬇ দোকানের বাকি রিপোর্ট PNG</button>`+(S.cs.map((n,i)=>`<div class="c"><div class="h"><b>${E(n)} ${E(g[n].ph)}</b><b class="dr">${N(g[n].d)}</b></div><button class="p" onclick="W.col(${i})">টাকা আদায়</button><button onclick="W.png(${i})">⬇ PNG ডাউনলোড</button><button onclick="W.png(${i},1)">↗ শেয়ার</button></div>`).join('')||'<p>কারো বাকি নেই 🎉</p>')}
 const dueTx=n=>vis(db.tx).filter(t=>(t.cust||'—')==n&&due(t)>0).sort((a,b)=>a.date.localeCompare(b.date));
 W.col=i=>{const n=S.cs[i];let a=+prompt(n+' — কত টাকা আদায়?');if(!(a>0))return;dueTx(n).forEach(t=>{const p=Math.min(a,due(t));if(p>0){t.pays.push({d:today(),a:p});t.u=Date.now();a-=p}});save()};
-W.png=i=>{const n=S.cs[i],L=dueTx(n),cv=document.createElement('canvas'),w=800;cv.width=w;cv.height=260+L.length*56;const x=cv.getContext('2d');
- x.fillStyle='#fff';x.fillRect(0,0,w,cv.height);x.fillStyle='#0b3d91';x.fillRect(0,0,w,110);x.fillStyle='#fff';x.font='bold 34px sans-serif';x.fillText('মাহমুদ টেলিকম',30,48);
- x.font='18px sans-serif';x.fillText('গামারুয়া দক্ষিণপাড়া, তাকওয়া মসজিদ সংলগ্ন | 01846-655270',30,84);
- x.fillStyle='#111';x.font='bold 24px sans-serif';x.fillText('কাস্টমার: '+n,30,155);x.font='16px sans-serif';x.fillText('তারিখ: '+today(),30,185);
- let y=225,T=0;L.forEach(t=>{const d=due(t);T+=d;x.font='16px sans-serif';x.fillStyle='#111';x.fillText(t.date+'  '+t.items.map(i=>i.n).join(', ').slice(0,28),30,y);x.fillText('মোট '+tot(t)+'  জমা '+paid(t),430,y);x.fillStyle='#c00';x.fillText('বাকি '+d,650,y);y+=56});
- x.fillStyle='#c00';x.font='bold 28px sans-serif';x.fillText('মোট বাকি: '+T+' টাকা',30,y+20);
- cv.toBlob(b=>{const f=new File([b],'baki-'+n+'.png',{type:'image/png'});navigator.canShare&&navigator.canShare({files:[f]})?navigator.share({files:[f]}).catch(()=>{}):dl(f.name,b)})};
+const HD=['তারিখ','নাম','বিবরণ','মোট','জমা','বাকি'],XS=[30,140,330,540,650,770];
+const trow=t=>[t.date,(t.cust||'—')+(t.ph?' '+t.ph:''),t.kind=='bkash'?t.pv+' '+(t.items[0]?t.items[0].n:''):t.items.map(i=>i.n+'×'+i.q).join(','),N(tot(t)),N(paid(t)),N(due(t))];
+const rpt=(title,sub,heads,rows,foot,name,share)=>{const w=900,rh=44,top=240,cv=document.createElement('canvas');cv.width=w;cv.height=top+(rows.length+1)*rh+110;const x=cv.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,w,cv.height);x.fillStyle='#0b3d91';x.fillRect(0,0,w,110);x.fillStyle='#fff';x.font='bold 36px sans-serif';x.fillText('মাহমুদ টেলিকম',30,54);
+ x.font='18px sans-serif';x.fillText('গামারুয়া দক্ষিণপাড়া, তাকওয়া মসজিদ সংলগ্ন | 01846-655270',30,88);
+ x.fillStyle='#111';x.font='bold 26px sans-serif';x.fillText(title,30,150);x.font='18px sans-serif';x.fillText(sub,30,182);
+ x.fillStyle='#e6edfb';x.fillRect(0,top-34,w,rh);x.fillStyle='#0b3d91';x.font='bold 18px sans-serif';heads.forEach((s,i)=>x.fillText(s,XS[i],top-5));
+ rows.forEach((r,j)=>{const y=top+(j+1)*rh-5;x.font='17px sans-serif';r.forEach((c,i)=>{x.fillStyle=i==5?'#c00':'#111';x.fillText(String(c).slice(0,i==2?20:i==1?14:12),XS[i],y)});x.strokeStyle='#ddd';x.beginPath();x.moveTo(20,y+10);x.lineTo(w-20,y+10);x.stroke()});
+ x.fillStyle='#0b3d91';x.font='bold 24px sans-serif';foot.forEach((f,i)=>x.fillText(f,30,top+(rows.length+1)*rh+30+i*36));
+ cv.toBlob(b=>{const f=new File([b],name,{type:'image/png'});share&&navigator.canShare&&navigator.canShare({files:[f]})?navigator.share({files:[f]}).catch(()=>{}):dl(name,b)})};
+const sums=L=>['মোট: '+N(sm(L,tot))+'   জমা: '+N(sm(L,paid)),'মোট বাকি: '+N(sm(L,t=>Math.max(0,due(t))))];
+W.rep=(k,mode,share)=>{const dueM=mode=='due',L=dueM?vis(db.tx).filter(t=>t.kind==k&&due(t)>0).sort((a,b)=>a.date.localeCompare(b.date)):ledList(k).reverse();if(!L.length)return alert('কোনো এন্ট্রি নেই');
+ rpt((k=='bkash'?'বিকাশ/মোবাইল ব্যাংকিং':'দোকানের মালামাল')+(dueM?' — বাকি রিপোর্ট':' — লেনদেন রিপোর্ট'),dueM?'তারিখ: '+today():(S.q?'খোঁজা: '+S.q:'তারিখ: '+S.date),HD,L.map(trow),sums(L),(k=='bkash'?'bkash-':'shop-')+(dueM?'baki-':'report-')+today()+'.png',share)};
+W.rc=(id,share)=>{const t=db.tx.find(x=>x.id==id),bk=t.kind=='bkash';
+ rpt('রসিদ — '+(t.cust||'—'),'তারিখ: '+t.date+(t.ph?'   ফোন: '+t.ph:''),['তারিখ','কাস্টমার','বিবরণ','দর','মোট',''],t.items.map(i=>[t.date,t.cust||'—',bk?t.pv+' '+i.n:i.n+' ×'+i.q,N(i.p),N(i.q*i.p),'']),['মোট: '+N(tot(t))+'   জমা: '+N(paid(t)),'বাকি: '+N(due(t))],'rosid-'+t.date+'-'+id.slice(-4)+'.png',share)};
+W.png=(i,share)=>{const n=S.cs[i],L=dueTx(n);if(!L.length)return;rpt('বাকির হিসাব — '+n,'তারিখ: '+today(),HD,L.map(trow),sums(L),'baki-'+n+'.png',share)};
 function setv(){$('#v').innerHTML=`<h3>সেটিং ও ব্যাকআপ</h3><div class="c">অবস্থা: <b>${$('#st').textContent||'—'}</b></div><div class="c"><button class="p" id="ex">ব্যাকআপ ডাউনলোড (.json)</button><p>ব্যাকআপ ফাইল ইমপোর্ট (পুরনো ফাইলও চলবে):</p><input type="file" id="im" accept=".json" style="background:#fff"></div>${auth?'<div class="c"><button class="r" id="lo">লগআউট</button></div>':''}`;
  $('#ex').onclick=()=>dl('mahmud-telecom-backup-'+today()+'.json',new Blob([JSON.stringify(db)],{type:'application/json'}));
  $('#im').onchange=async e=>{try{const r=JSON.parse(await e.target.files[0].text());r.tx=(r.tx||[]).map(norm);r.tx.forEach(t=>{t.kind=t.kind||'bkash'});r.ex=(r.ex||[]).map(x=>({s:'shop',...x}));db=mdb(db,r);save();alert('ইমপোর্ট হয়েছে')}catch{alert('ফাইল ঠিক নেই')}};
  if(auth)$('#lo').onclick=()=>AU.signOut(auth)}
-render();init();
+render();init();if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script></body></html>

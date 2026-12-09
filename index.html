@@ -32,8 +32,8 @@ const S={tab:'home',date:today(),m:today().slice(0,7),q:'',sc:'shop',cs:[]};
 const norm=t=>{t.items=t.items||[];t.items.forEach(i=>{i.q=i.q||1;i.p=+i.p||0;i.c=+i.c||0});t.pays=t.pays||[];t.pv=t.pv||'বিকাশ';t.u=t.u||0;t.cust=t.cust||'';t.ph=t.ph||'';return t};
 let db;try{db=JSON.parse(localStorage.mt)}catch{}db=db&&db.tx?db:{tx:[],ex:[]};db.tx.forEach(norm);
 const mg=(a,b)=>{const m=new Map();[...a,...b].forEach(r=>{const o=m.get(r.id);if(!o||(r.u||0)>(o.u||0))m.set(r.id,r)});return[...m.values()]};
-const mdb=(a,b)=>({tx:mg(a.tx||[],b.tx||[]).map(norm),ex:mg(a.ex||[],b.ex||[])});
-const newer=(m,r)=>['tx','ex'].some(k=>m[k].some(x=>{const o=(r[k]||[]).find(y=>y.id==x.id);return!o||(o.u||0)<(x.u||0)}));
+const mdb=(a,b)=>{const z=Math.max(a.z||0,b.z||0),f=r=>!z||(r.u||0)>z;return{z,tx:mg(a.tx||[],b.tx||[]).filter(f).map(norm),ex:mg(a.ex||[],b.ex||[]).filter(f)}};
+const newer=(m,r)=>(m.z||0)>(r.z||0)||['tx','ex'].some(k=>m[k].some(x=>{const o=(r[k]||[]).find(y=>y.id==x.id);return!o||(o.u||0)<(x.u||0)}));
 let ref,F,AU,auth;const st=t=>$('#st').textContent=t;
 const push=()=>{if(ref)F.setDoc(ref,{j:JSON.stringify(db),t:Date.now()}).then(()=>st('✔ সিঙ্ক হয়েছে')).catch(()=>st('⚠ সিঙ্ক হয়নি'))};
 const save=()=>{localStorage.mt=JSON.stringify(db);render();push()};
@@ -147,8 +147,8 @@ W.rc=(id,share)=>{const t=db.tx.find(x=>x.id==id),bk=t.kind=='bkash';
 W.png=(i,share)=>{const n=S.cs[i],L=dueTx(n);if(!L.length)return;rpt({l:['গ্রাহক: ',n],d:'তারিখ: '+today(),heads:HD,cols:LC,rows:L.map(trow),red:1,tots:sums(L),foot:'বাকির হিসাব রিপোর্ট',name:'baki-'+n+'.png',share})};
 function setv(){$('#v').innerHTML=`<h3>সেটিং ও ব্যাকআপ</h3><div class="c">অবস্থা: <b>${$('#st').textContent||'—'}</b></div><div class="c"><button class="p" id="ex">ব্যাকআপ ডাউনলোড (.json)</button><p>ব্যাকআপ ফাইল ইমপোর্ট (পুরনো ফাইলও চলবে):</p><input type="file" id="im" accept=".json" style="background:#fff"></div><div class="c"><b>নতুন করে শুরু (জিরো থেকে)</b><p>সব বিক্রি, লেনদেন, বাকি ও খরচ মুছে যাবে। আগে ব্যাকআপ ডাউনলোড করে রাখুন।</p><button class="r" id="rs">🗑 সব হিসাব মুছে জিরো করুন</button></div>${auth?'<div class="c"><button class="r" id="lo">লগআউট</button></div>':''}`;
  $('#ex').onclick=()=>dl('mahmud-telecom-backup-'+today()+'.json',new Blob([JSON.stringify(db)],{type:'application/json'}));
- $('#im').onchange=async e=>{try{const r=JSON.parse(await e.target.files[0].text());r.tx=(r.tx||[]).map(norm);r.tx.forEach(t=>{t.kind=t.kind||'bkash'});r.ex=(r.ex||[]).map(x=>({s:'shop',...x}));db=mdb(db,r);save();alert('ইমপোর্ট হয়েছে')}catch{alert('ফাইল ঠিক নেই')}};
- $('#rs').onclick=()=>{if(!confirm('সব হিসাব মুছে জিরো হয়ে যাবে। নিশ্চিত?'))return;const c=prompt('নিশ্চিত করতে এখানে লিখুন: মুছুন');if(c==null||c.trim()!='মুছুন')return alert('বাতিল করা হয়েছে');const t=Date.now();db={tx:db.tx.map(r=>({id:r.id,del:1,u:t})),ex:db.ex.map(r=>({id:r.id,del:1,u:t}))};save();alert('সব হিসাব জিরো হয়েছে')};
+ $('#im').onchange=async e=>{try{const r=JSON.parse(await e.target.files[0].text());const nw=Date.now();r.tx=(r.tx||[]).map(norm);r.z=0;[r.tx,r.ex=r.ex||[]].forEach(a=>a.forEach(x=>{if((x.u||0)<=(db.z||0))x.u=nw}));r.tx.forEach(t=>{t.kind=t.kind||'bkash'});r.ex=(r.ex||[]).map(x=>({s:'shop',...x}));db=mdb(db,r);save();alert('ইমপোর্ট হয়েছে')}catch{alert('ফাইল ঠিক নেই')}};
+ $('#rs').onclick=()=>{if(!confirm('সব হিসাব মুছে জিরো হয়ে যাবে। নিশ্চিত?'))return;const c=prompt('নিশ্চিত করতে এখানে লিখুন: মুছুন');if(c==null||c.trim()!='মুছুন')return alert('বাতিল করা হয়েছে');const z=Math.max(Date.now(),...db.tx.concat(db.ex).map(r=>r.u||0))+1;db={z,tx:[],ex:[]};save();alert('সব হিসাব জিরো হয়েছে')};
  if(auth)$('#lo').onclick=()=>AU.signOut(auth)}
 render();init();if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script></body></html>
